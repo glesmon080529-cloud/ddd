@@ -1,0 +1,370 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsername(name) {
+      return name is string
+        && name.size() >= 3
+        && name.size() <= 20
+        && name.matches('^[a-z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true
+          && request.auth.token.email == 'glesmon080529@gmail.com')
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidStatus(status) {
+      return status in ['접수 완료', '작업 대기', '작업 중', '완성', '전달 완료'];
+    }
+
+    function isValidGender(gender) {
+      return gender in ['남성', '여성', '중성', '무성'];
+    }
+
+    function isValidContentType(ct) {
+      return ct in ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    }
+
+    function isValidMediaUrl(url) {
+      return url is string
+        && url.size() >= 10
+        && url.size() <= 1500
+        && (
+          url.matches('^https://.+')
+          || url.matches('^media://[a-zA-Z0-9_\\-]+$')
+        );
+    }
+
+    function isValidImageMeta(img) {
+      return img is map
+        && img.keys().hasAll(['id', 'url', 'path', 'name', 'contentType', 'size'])
+        && img.keys().hasOnly(['id', 'url', 'path', 'name', 'contentType', 'size'])
+        && img.id is string && img.id.size() >= 1 && img.id.size() <= 80
+        && isValidMediaUrl(img.url)
+        && img.path is string && img.path.size() >= 1 && img.path.size() <= 500
+        && img.name is string && img.name.size() >= 1 && img.name.size() <= 200
+        && isValidContentType(img.contentType)
+        && img.size is int && img.size > 0 && img.size <= 10485760;
+    }
+
+    function isValidReferenceImages(images) {
+      return images is list
+        && images.size() <= 5
+        && (images.size() == 0 || isValidImageMeta(images[0]))
+        && (images.size() < 2 || isValidImageMeta(images[1]))
+        && (images.size() < 3 || isValidImageMeta(images[2]));
+    }
+
+    function isValidArtwork(art) {
+      return art == null || (
+        art is map
+        && art.keys().hasAll(['url', 'path', 'name', 'contentType', 'size', 'uploadedAt'])
+        && art.keys().hasOnly(['url', 'path', 'name', 'contentType', 'size', 'uploadedAt'])
+        && isValidMediaUrl(art.url)
+        && art.path is string && art.path.size() >= 1 && art.path.size() <= 500
+        && art.name is string && art.name.size() >= 1 && art.name.size() <= 200
+        && isValidContentType(art.contentType)
+        && art.size is int && art.size > 0 && art.size <= 20971520
+        && art.uploadedAt is timestamp
+      );
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'username', 'requestCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'username', 'requestCount', 'lastRequestId', 'lastRequestAt', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidUsername(data.username)
+        && data.requestCount is int && data.requestCount >= 0 && data.requestCount <= 100000
+        && (!('lastRequestId' in data) || data.lastRequestId == null || isValidId(data.lastRequestId))
+        && (!('lastRequestAt' in data) || data.lastRequestAt == null || data.lastRequestAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUsernameReservation(data) {
+      return data.keys().hasAll(['uid', 'username', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'username', 'createdAt'])
+        && isValidId(data.uid)
+        && isValidUsername(data.username)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRequest(data) {
+      return data.keys().hasAll([
+          'requestNumber', 'userId', 'username', 'userSequence',
+          'characterName', 'referenceImages', 'importantDetails',
+          'additionalNotes', 'status', 'isLocked', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'requestNumber', 'userId', 'username', 'userSequence',
+          'characterName', 'gender', 'referenceImages', 'importantDetails',
+          'additionalNotes', 'status', 'isLocked', 'createdAt',
+          'updatedAt', 'startedAt', 'artwork'
+        ])
+        && data.requestNumber is int && data.requestNumber >= 1 && data.requestNumber <= 1000000
+        && isValidId(data.userId)
+        && isValidUsername(data.username)
+        && data.userSequence is int && data.userSequence >= 1 && data.userSequence <= 100000
+        && data.characterName is string && data.characterName.size() >= 1 && data.characterName.size() <= 80
+        && (!('gender' in data) || isValidGender(data.gender))
+        && isValidReferenceImages(data.referenceImages)
+        && data.importantDetails is string && data.importantDetails.size() >= 1 && data.importantDetails.size() <= 3000
+        && data.additionalNotes is string && data.additionalNotes.size() <= 3000
+        && isValidStatus(data.status)
+        && data.isLocked is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('startedAt' in data) || data.startedAt == null || data.startedAt is timestamp)
+        && (!('artwork' in data) || isValidArtwork(data.artwork));
+    }
+
+    function isValidCounter(data) {
+      return data.keys().hasAll(['nextRequestNumber', 'updatedAt'])
+        && data.keys().hasOnly(['nextRequestNumber', 'updatedAt'])
+        && data.nextRequestNumber is int && data.nextRequestNumber >= 1 && data.nextRequestNumber <= 1000000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMediaDoc(data) {
+      return data.keys().hasAll([
+          'ownerId', 'requestId', 'kind', 'name', 'contentType', 'size', 'chunkCount', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'requestId', 'kind', 'name', 'contentType', 'size', 'chunkCount', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidId(data.requestId)
+        && data.kind in ['reference', 'artwork']
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && isValidContentType(data.contentType)
+        && data.size is int && data.size > 0 && data.size <= 10485760
+        && data.chunkCount is int && data.chunkCount >= 1 && data.chunkCount <= 22
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMediaChunk(data) {
+      return data.keys().hasAll(['index', 'data'])
+        && data.keys().hasOnly(['index', 'data'])
+        && data.index is int && data.index >= 0 && data.index < 22
+        && data.data is string && data.data.size() > 0 && data.data.size() <= 900000;
+    }
+
+    // 3. Admins (Read own status or admin, client writes forbidden)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // 4. Username Reservations (Duplicate ID Guard)
+    match /usernames/{usernameId} {
+      allow get: if isSignedIn() && isValidUsername(usernameId) && (
+        !exists(/databases/$(database)/documents/usernames/$(usernameId))
+        || existing().uid == request.auth.uid
+        || isAdmin()
+      );
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidUsername(usernameId)
+        && isValidUsernameReservation(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().username == usernameId
+        && incoming().createdAt == request.time
+        && !exists(/databases/$(database)/documents/usernames/$(usernameId));
+      allow update, delete: if false;
+    }
+
+    // 5. User Profiles
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUser(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().requestCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/usernames/$(incoming().username)).data.uid == request.auth.uid;
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().username == existing().username
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            request.auth.uid == userId
+            && incoming().requestCount == existing().requestCount + 1
+            && incoming().lastRequestAt == request.time
+            && incoming().lastRequestId is string
+            && isValidId(incoming().lastRequestId)
+            && !exists(/databases/$(database)/documents/requests/$(incoming().lastRequestId))
+            && getAfter(/databases/$(database)/documents/requests/$(incoming().lastRequestId)).data.userId == request.auth.uid
+            && getAfter(/databases/$(database)/documents/requests/$(incoming().lastRequestId)).data.userSequence == incoming().requestCount
+            && incoming().diff(existing()).affectedKeys().hasOnly(['requestCount', 'lastRequestId', 'lastRequestAt', 'updatedAt'])
+          )
+          || isAdmin()
+        );
+      allow delete: if false;
+    }
+
+    // 6. Global Request Number Counter
+    match /meta/{counterId} {
+      allow get: if isSignedIn() && counterId == 'counters';
+      allow list: if false;
+      allow create: if isSignedIn()
+        && counterId == 'counters'
+        && isValidCounter(incoming())
+        && incoming().nextRequestNumber == 1
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && counterId == 'counters'
+        && isValidCounter(incoming())
+        && incoming().nextRequestNumber == existing().nextRequestNumber + 1
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['nextRequestNumber', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 7. Requests
+    match /requests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn()
+        && isValidId(requestId)
+        && isValidRequest(incoming())
+        && incoming().userId == request.auth.uid
+        && 'gender' in incoming()
+        && isValidGender(incoming().gender)
+        && incoming().referenceImages.size() <= 3
+        && incoming().status == '접수 완료'
+        && incoming().isLocked == false
+        && (!('startedAt' in incoming()) || incoming().startedAt == null)
+        && (!('artwork' in incoming()) || incoming().artwork == null)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.username == incoming().username
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.requestCount == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.requestCount + 1
+        && incoming().userSequence == getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.requestCount
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.lastRequestId == requestId
+        && getAfter(/databases/$(database)/documents/meta/counters).data.nextRequestNumber == incoming().requestNumber
+        && (
+          (!exists(/databases/$(database)/documents/meta/counters) && incoming().requestNumber == 1)
+          || (getAfter(/databases/$(database)/documents/meta/counters).data.nextRequestNumber == get(/databases/$(database)/documents/meta/counters).data.nextRequestNumber + 1)
+        );
+      allow update: if isSignedIn()
+        && isValidId(requestId)
+        && isValidRequest(incoming())
+        && incoming().userId == existing().userId
+        && incoming().username == existing().username
+        && incoming().requestNumber == existing().requestNumber
+        && incoming().userSequence == existing().userSequence
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            existing().userId == request.auth.uid
+            && existing().isLocked == false
+            && existing().status in ['접수 완료', '작업 대기']
+            && incoming().isLocked == false
+            && incoming().status == existing().status
+            && (!('startedAt' in incoming()) || incoming().startedAt == existing().startedAt)
+            && (!('artwork' in incoming()) || incoming().artwork == existing().artwork)
+            && (incoming().referenceImages.size() <= 3 || incoming().referenceImages.size() <= existing().referenceImages.size())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'characterName', 'gender', 'referenceImages', 'importantDetails', 'additionalNotes', 'updatedAt'
+            ])
+          )
+          || (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'isLocked', 'startedAt', 'artwork', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin();
+    }
+
+    // 8. Protected Media Storage (Reference Images & Finished Artwork Chunks)
+    match /media/{mediaId} {
+      allow get: if isSignedIn()
+        && isValidId(mediaId)
+        && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(mediaId)
+        && isValidMediaDoc(incoming())
+        && incoming().createdAt == request.time
+        && (
+          (incoming().kind == 'reference' && incoming().ownerId == request.auth.uid)
+          || (incoming().kind == 'artwork' && isAdmin())
+        );
+      allow update: if false;
+      allow delete: if isSignedIn()
+        && isValidId(mediaId)
+        && (
+          (existing().ownerId == request.auth.uid && existing().kind == 'reference')
+          || isAdmin()
+        );
+
+      match /chunks/{chunkId} {
+        allow get: if isSignedIn()
+          && isValidId(mediaId)
+          && isValidId(chunkId)
+          && (get(/databases/$(database)/documents/media/$(mediaId)).data.ownerId == request.auth.uid || isAdmin());
+        allow list: if isSignedIn()
+          && (get(/databases/$(database)/documents/media/$(mediaId)).data.ownerId == request.auth.uid || isAdmin());
+        allow create: if isSignedIn()
+          && isValidId(mediaId)
+          && isValidId(chunkId)
+          && isValidMediaChunk(incoming())
+          && (
+            (getAfter(/databases/$(database)/documents/media/$(mediaId)).data.ownerId == request.auth.uid
+              && getAfter(/databases/$(database)/documents/media/$(mediaId)).data.kind == 'reference')
+            || isAdmin()
+          );
+        allow update: if false;
+        allow delete: if isSignedIn()
+          && isValidId(mediaId)
+          && isValidId(chunkId)
+          && (
+            (get(/databases/$(database)/documents/media/$(mediaId)).data.ownerId == request.auth.uid
+              && get(/databases/$(database)/documents/media/$(mediaId)).data.kind == 'reference')
+            || isAdmin()
+          );
+      }
+    }
+  }
+}

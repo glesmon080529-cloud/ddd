@@ -1,0 +1,46 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true
+          && request.auth.token.email == 'glesmon080529@gmail.com')
+      );
+    }
+
+    function isAllowedImage() {
+      return request.resource.contentType.matches('image/(jpeg|jpg|png|webp)');
+    }
+
+    // 캐릭터 참고 자료 이미지 (신청자 본인 + 관리자만 열람, 본인만 업로드)
+    match /requests/{userId}/{requestId}/references/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create, update: if isSignedIn()
+        && request.auth.uid == userId
+        && isAllowedImage()
+        && request.resource.size > 0
+        && request.resource.size <= 10 * 1024 * 1024;
+      allow delete: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+    }
+
+    // 완성 그림 (신청자 본인 + 관리자만 열람/다운로드, 관리자만 업로드/삭제)
+    match /requests/{userId}/{requestId}/artwork/{fileName} {
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow create, update: if isAdmin()
+        && isAllowedImage()
+        && request.resource.size > 0
+        && request.resource.size <= 20 * 1024 * 1024;
+      allow delete: if isAdmin();
+    }
+  }
+}

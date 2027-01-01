@@ -1,0 +1,301 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "사용자 계정 및 누적 리퀘스트 신청 횟수 정보",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth 사용자 고유 UID"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-z0-9_\\-]+$",
+          "description": "중복되지 않는 사용자 아이디"
+        },
+        "requestCount": {
+          "type": "integer",
+          "description": "해당 사용자의 누적 신청 횟수 (삭제되어도 감소하지 않음)"
+        },
+        "lastRequestId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "가장 최근에 제출한 리퀘스트 문서 ID"
+        },
+        "lastRequestAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "최근 신청 서버 시각"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "계정 생성 서버 시각"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "마지막 수정 서버 시각"
+        }
+      },
+      "required": ["uid", "username", "requestCount", "createdAt", "updatedAt"]
+    },
+    "UsernameReservation": {
+      "title": "UsernameReservation",
+      "description": "아이디 중복 방지 및 동시성 제어를 위한 예약 문서",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "username", "createdAt"]
+    },
+    "ReferenceImage": {
+      "title": "ReferenceImage",
+      "description": "Firebase Storage에 저장된 캐릭터 자료 이미지 메타데이터",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "contentType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/jpg", "image/png", "image/webp"]
+        },
+        "size": {
+          "type": "integer"
+        }
+      },
+      "required": ["id", "url", "path", "name", "contentType", "size"]
+    },
+    "ArtworkFile": {
+      "title": "ArtworkFile",
+      "description": "관리자가 업로드한 완성 그림 메타데이터",
+      "type": "object",
+      "properties": {
+        "url": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "contentType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/jpg", "image/png", "image/webp"]
+        },
+        "size": {
+          "type": "integer"
+        },
+        "uploadedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["url", "path", "name", "contentType", "size", "uploadedAt"]
+    },
+    "RequestItem": {
+      "title": "RequestItem",
+      "description": "시청자가 제출한 캐릭터 그림 리퀘스트 신청서",
+      "type": "object",
+      "properties": {
+        "requestNumber": {
+          "type": "integer",
+          "description": "전체 고유 리퀘스트 번호"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "userSequence": {
+          "type": "integer",
+          "description": "개인별 누적 신청 회차"
+        },
+        "characterName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "referenceImages": {
+          "type": "array",
+          "description": "최대 5장의 캐릭터 자료 이미지"
+        },
+        "importantDetails": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "additionalNotes": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["접수 완료", "작업 대기", "작업 중", "완성", "전달 완료"]
+        },
+        "isLocked": {
+          "type": "boolean",
+          "description": "작업 시작 시 true로 전환되어 사용자 수정 영구 잠금"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "startedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "artwork": {
+          "$ref": "#/entities/ArtworkFile"
+        }
+      },
+      "required": [
+        "requestNumber",
+        "userId",
+        "username",
+        "userSequence",
+        "characterName",
+        "referenceImages",
+        "importantDetails",
+        "additionalNotes",
+        "status",
+        "isLocked",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GlobalCounter": {
+      "title": "GlobalCounter",
+      "description": "전체 고유 리퀘스트 번호 발번용 카운터 문서",
+      "type": "object",
+      "properties": {
+        "nextRequestNumber": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["nextRequestNumber", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "관리자 권한을 부여받은 UID 목록 (클라이언트 쓰기 금지)",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 120
+        }
+      },
+      "required": ["enabled"]
+    },
+    "MediaFile": {
+      "title": "MediaFile",
+      "description": "캐릭터 참고 자료 및 완성 그림 메타데이터 (소유자·관리자 전용)",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "requestId": { "type": "string", "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["reference", "artwork"] },
+        "name": { "type": "string", "maxLength": 200 },
+        "contentType": { "type": "string", "enum": ["image/jpeg", "image/jpg", "image/png", "image/webp"] },
+        "size": { "type": "integer" },
+        "chunkCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "requestId", "kind", "name", "contentType", "size", "chunkCount", "createdAt"]
+    },
+    "MediaChunk": {
+      "title": "MediaChunk",
+      "description": "이미지 바이너리 분할 저장 조각 (문서당 1MB 미만)",
+      "type": "object",
+      "properties": {
+        "index": { "type": "integer" },
+        "data": { "type": "string", "maxLength": 750000 }
+      },
+      "required": ["index", "data"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "사용자 프로필 및 누적 신청 횟수"
+    },
+    "/usernames/{usernameId}": {
+      "schema": { "$ref": "#/entities/UsernameReservation" },
+      "description": "아이디 중복 방지 매핑"
+    },
+    "/requests/{requestId}": {
+      "schema": { "$ref": "#/entities/RequestItem" },
+      "description": "캐릭터 그림 리퀘스트 신청서"
+    },
+    "/meta/{counterId}": {
+      "schema": { "$ref": "#/entities/GlobalCounter" },
+      "description": "전체 리퀘스트 고유 번호 카운터"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "관리자 UID 목록 (수동 콘솔 설정 전용)"
+    },
+    "/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaFile" },
+      "description": "보호된 이미지 메타데이터 (소유자·관리자 전용)"
+    },
+    "/media/{mediaId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/MediaChunk" },
+      "description": "분할 저장된 이미지 데이터 조각"
+    }
+  }
+}

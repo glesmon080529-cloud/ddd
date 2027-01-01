@@ -1,0 +1,6 @@
+{
+  "name": "글수글수 리퀘박스",
+  "description": "틱톡 라이브 시청자들이 자캐 자료를 제출하고 완성 그림을 받아보는 깔끔한 세이지 그린 그림 리퀘스트 웹사이트",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
